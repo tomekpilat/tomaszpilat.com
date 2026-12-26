@@ -1,0 +1,18 @@
+flowchart TD
+    A[GitHub Issue] --> B[Requirements Analyst]
+    B --> C[Human approval]
+    C --> D[Technical plan]
+    D --> E[Isolated coding agent]
+    E --> F[Patch]
+    F --> G[Deterministic tests]
+    F --> H[QA and code review]
+    F --> I[Security review]
+    G --> J[Validated artifacts]
+    H --> J
+    I --> J
+    J --> K[Manual publication]
+    K --> L[Draft pull request]
+    L --> M[Product CI and human merge]
+    M --> N[DEV release]
+    N --> O[Dynamic security testing]
+    O --> P[Human-approved production release]

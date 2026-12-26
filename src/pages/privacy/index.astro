@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+const analyticsEnabled = !!import.meta.env.PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN && Astro.site?.hostname === 'tomaszpilat.com';
+---
+<BaseLayout title="Privacy — Tomasz Piłat">
+  <section class="about">
+    <h1>Privacy</h1>
+    <p>This is a static personal blog. It does not require an account and does not accept comments or submissions.</p>
+    {analyticsEnabled ? <p>This site uses Cloudflare Web Analytics to understand aggregate page visits and performance. Cloudflare describes its service as privacy-first and cookie-free. Read its <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a> for details.</p> : <p>Website analytics are not currently enabled.</p>}
+    <p>GitHub Pages provides hosting and may process technical request data. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</p>
+  </section>
+</BaseLayout>

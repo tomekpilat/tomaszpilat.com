@@ -1,0 +1,62 @@
+<section class="hero"><h1 data-typewriter>Engineering leader building with <span class="accent">AI</span>.</h1><p>I write about software, engineering leadership, and how AI is changing the way we work.</p></section>
+<script is:inline>
+// Reserve the complete heading's layout while typing; leave normal text
+// untouched when JavaScript is disabled or motion is reduced.
+const intro = document.querySelector('[data-typewriter]');
+if (intro && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const original = intro.innerHTML;
+  const fullText = intro.textContent;
+  const letters = [];
+  const visual = document.createElement('span');
+  visual.setAttribute('aria-hidden', 'true');
+  function appendTyped(source, target) {
+    for (const node of source.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        for (const token of node.textContent.split(/(\s+)/)) {
+          if (!token) continue;
+          if (/^\s+$/.test(token)) { target.append(token); continue; }
+          const word = document.createElement('span');
+          word.className = 'typewriter-word';
+          for (const letter of Array.from(token)) {
+            const char = document.createElement('span');
+            char.className = 'typewriter-char is-pending';
+            char.textContent = letter;
+            word.append(char);
+            letters.push(char);
+          }
+          target.append(word);
+        }
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const element = node.cloneNode(false);
+        // Put the accent on individual letters so it reveals with the text.
+        if (element.classList.contains('accent')) {
+          element.classList.remove('accent');
+          appendTyped(node, element);
+          element.querySelectorAll('.typewriter-char').forEach(char => char.classList.add('accent'));
+        } else appendTyped(node, element);
+        target.append(element);
+      }
+    }
+  }
+  appendTyped(intro, visual);
+  intro.setAttribute('aria-label', fullText);
+  intro.replaceChildren(visual);
+  let index = 0;
+  let previous;
+  function typeNext() {
+    if (previous) previous.classList.remove('is-caret');
+    if (index >= letters.length) {
+      intro.innerHTML = original;
+      intro.removeAttribute('aria-label');
+      intro.classList.add('is-typed');
+      return;
+    }
+    const current = letters[index++];
+    current.classList.remove('is-pending');
+    current.classList.add('is-caret');
+    previous = current;
+    window.setTimeout(typeNext, index === letters.length ? 240 : 36);
+  }
+  typeNext();
+}
+</script>
