@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { pathFor } from '../lib/site';
+---
+<BaseLayout title="Page not found — Tomasz Piłat" draft>
+  <section class="about">
+    <h1>Page not found</h1>
+    <p>The page you’re looking for does not exist.</p>
+    <a class="accent" href={pathFor()}>All writing</a>
+  </section>
+</BaseLayout>
