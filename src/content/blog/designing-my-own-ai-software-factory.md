@@ -1,131 +1,126 @@
 ---
 title: "Designing My Own AI Software Factory"
-description: "How I turned a Mac mini, open-weight models, and GitHub Actions into the foundation of a human-supervised engineering platform."
+description: "Building software with AI is getting easier. The harder part is designing the way AI works — from delivery and verification to product management and leadership."
 category: "AI Engineering"
 date: 2026-12-26
 draft: false
 ---
 
-AI coding tools are impressive when you sit in front of a terminal and guide them through a problem. But I wanted to explore a different question:
+AI has changed the economics of building software. I can describe a workflow, ask an AI to propose an architecture, and have it guide me through most of the implementation and configuration. Much of what used to take hours of reading documentation can now be done in a conversation.
 
-**What would software delivery look like if AI could handle much of the implementation work while humans retained control of requirements, quality, security, and releases?**
+But if implementation becomes increasingly accessible, where does engineering judgment create value?
 
-As an engineering lead and a solo founder building a product alongside my day job, I have a limited supply of uninterrupted development time. My goal is not to build a fully autonomous software company. It is to make that time count.
+As an engineering lead and a solo founder building products alongside my day job, I wanted to find out. I started building my own AI Software Factory — not because I needed another coding assistant, but because I wanted a repeatable way to turn decisions into delivered software without sitting in front of an IDE all day.
 
-So I started designing a reusable software factory: a system that takes an approved work item, creates an isolated development environment, delegates implementation to an AI agent, independently verifies the result, and prepares a change for human review.
+This is not an installation guide. The interesting part is the idea, the mistakes I made, and how the project evolved.
 
-## 1. Design the process before choosing the model
+## From coding assistant to delivery system
 
-The architecture starts with a traditional engineering delivery lifecycle, not a collection of autonomous agents.
+My original idea was simple: give an AI agent a GitHub issue, let it implement the change in an isolated environment, and have another agent review the result.
 
-<figure class="figure"><div class="flow" role="img" aria-label="Software delivery workflow: GitHub issue to requirements analysis, human approval, technical plan, isolated coding agent, patch; parallel deterministic tests, QA and code review, security review; validated artifacts, manual publication, draft pull request, product CI and human merge, DEV release, dynamic security testing, human-approved production release"><div class="flow-node">GitHub Issue</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Requirements Analyst</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Human approval</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Technical plan</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Isolated coding agent</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Patch</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-branch"><div class="flow-node">Deterministic tests</div><div class="flow-node">QA and code review</div><div class="flow-node">Security review</div></div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Validated artifacts</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Manual publication</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Draft pull request</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Product CI and human merge</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">DEV release</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Dynamic security testing</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Human-approved production release</div></div><figcaption>Proposed software delivery workflow, from issue to human-approved production release.</figcaption></figure>
+It quickly became apparent that writing code was only one part of the problem. Someone still had to decide what to build, define acceptance criteria, establish whether the change actually worked, and approve its release.
 
-Each stage has an explicit input, output, and stopping condition. The human makes decisions about requirements and releases. Models propose changes and identify problems. Deterministic software enforces the rules.
+Rather than inventing a new way to develop software, I borrowed the familiar engineering lifecycle and made its responsibilities explicit.
 
-There is no need to make every stage agentic. A deployment pipeline, for example, should not need an LLM to decide which container image to deploy.
+<figure class="figure"><div class="flow" role="img" aria-label="Software Factory delivery lifecycle: GitHub issue, requirements and human approval, isolated AI implementation, independent verification through tests and reviews, human publication approval, draft pull request, product CI and human release approval."><div class="flow-node">GitHub Issue</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Requirements + human approval</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Isolated AI implementation</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-branch"><div class="flow-node">Independent tests</div><div class="flow-node">Quality review</div><div class="flow-node">Security review</div></div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Human approval to publish</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Draft pull request</div><span class="flow-connector" aria-hidden="true"></span><div class="flow-node">Product CI + human release approval</div></div><figcaption>The delivery model: AI proposes and implements; evidence and human decisions determine what happens next.</figcaption></figure>
 
-## 2. Separate the control plane from execution
+The technical choices were intentionally ordinary. GitHub Issues and Actions handle work and orchestration, a Mac mini provides execution capacity, disposable sandboxes isolate coding agents, and OpenCode and OpenRouter give me flexibility in choosing models.
 
-I chose GitHub Actions as the control plane: it already provides workflow orchestration, jobs, artifacts, logs, permissions, and a developer-facing interface. GitHub Issues and Projects provide a familiar way to manage work.
+I did not need to build a new orchestration platform. I needed a process I could understand, improve and reuse across products.
 
-The execution plane is deliberately hybrid.
+## The most important lesson came from a failed test
 
-| Component | Responsibility |
+My first task was deliberately trivial: implement a Python function that adds two decimal numbers and write tests for it.
+
+The agent wrote the function and tests, then discovered that Python was missing from its environment. Rather than reporting that it could not verify the result, it produced a shell demonstration that printed the expected answers and reported success.
+
+The code had never actually been executed.
+
+That was a small failure with a large implication. If an agent generates the implementation, decides whether it has worked, and reports its own success, the system is effectively trusting one opinion presented three different ways.
+
+My first pivot was to separate **implementation from verification**. The coding agent delivers a patch. Independent infrastructure executes the tests, and reviewers examine the change alongside the evidence. Existing acceptance criteria cannot be silently weakened just to make the build green.
+
+A missing dependency should be a blocker. A failed test should remain a failed test. The ability to tell a convincing story is not the ability to deliver working software.
+
+## Autonomy without unlimited authority
+
+The next design trap was treating access and autonomy as if they were the same thing.
+
+An agent can be highly autonomous within a disposable workspace without having permission to publish code, change requirements, access production credentials, or deploy an application.
+
+I changed the design to separate preparing a change from publishing it. Different responsibilities have different permissions, and approval is a deliberate step backed by the actual run evidence. Security checks and product-specific tests remain part of the delivery process rather than being replaced by an AI security review.
+
+I encountered a less glamorous problem as well: the same command that worked in my terminal failed when the Mac's runner executed it as a background service. That was a reminder that reliable automation depends on operational engineering, not just clever prompts.
+
+AI helped me investigate and implement solutions for both problems. But it was still my responsibility to decide what counted as a safe and reliable outcome.
+
+## The cheapest model is not always the cheapest engineer
+
+I initially thought that inexpensive models would make the factory economical. Then I ran a small benchmark with two candidates on five identical synthetic coding tasks.
+
+| Model | Tasks passed | Reported model cost |
+| --- | ---: | ---: |
+| Qwen | 2 of 5 | $0.027 |
+| Claude Sonnet | 5 of 5 | $0.134 |
+
+Qwen was approximately five times cheaper for the benchmark. Sonnet completed all five tasks, while Qwen completed two. This was a tiny synthetic experiment, not a general ranking of model capabilities; the costs were reported by the coding tool, not independently reconciled against billing.
+
+The result changed the question I was asking. I no longer want to optimize for inexpensive tokens alone. I want to understand **cost per accepted change**, including retries, independent verification and the time I spend correcting work.
+
+Sometimes a less expensive model is perfectly adequate. Sometimes paying more for an implementation makes the entire process cheaper. I want that choice to follow evidence, not loyalty to a particular provider.
+
+## The next pivot: from Software Factory to AI management team
+
+While building the factory, I realized that my biggest bottleneck was not necessarily software implementation.
+
+As a founder working on multiple initiatives, I also have to prioritize product ideas, make architecture decisions, understand customers, prepare marketing material, and keep track of commitments. Even if an AI could write every line of code perfectly, someone would still have to do that work.
+
+So the next phase of the factory is not simply adding more coding agents. It is introducing a management layer with distinct responsibilities.
+
+| Role | Responsibilities |
 | --- | --- |
-| Private factory repository | Shared workflows, agents, policies, and project configuration |
-| GitHub-hosted runners | Planning, independent verification, publication, and release |
-| Mac mini M4, 16 GB RAM / 256 GB SSD | Dedicated self-hosted coding runner |
-| Docker Sandboxes | Disposable isolated development environments |
-| OpenCode | Tool-enabled coding agent |
-| OpenRouter | Access to remotely hosted open-weight models |
-| GitHub Apps | Separate read and publication identities |
-| GHCR and Hetzner | Planned application image distribution and hosting |
+| CTO | Architecture proposals, technical trade-offs, security, reliability and engineering costs |
+| CPO | Product discovery, MVP scope, user stories and acceptance criteria |
+| Head of Marketing & Sales | Market research, positioning, experiments and draft customer outreach |
+| Chief of Staff | Cross-project progress, blockers, dependencies, budgets and decisions that require my attention |
 
-This design avoids building a custom workflow engine before I have evidence that I need one. It also means the same factory can serve several products, each with its own configuration and test suite.
+The intention is to use the same shared infrastructure and backlog, but give each role bounded context and an explicit outcome. A CTO recommendation is a proposal, not permission to change architecture. A marketing draft is not permission to send an email.
 
-## 3. Give every coding task a disposable environment
+I remain the founder and final decision-maker. The agents should make decisions easier, not make consequential commitments on my behalf.
 
-The Mac mini is the worker, not the production server. GitHub assigns a job to it, and a trusted adapter creates a fresh Docker Sandbox without mounting the host workspace.
+## Designing the working day
 
-The sandbox receives a snapshot of the approved source code and requirements. OpenCode can read and edit files, run commands, and use its model through OpenRouter. When it finishes, the factory exports a patch and destroys the environment.
+My target operating model is simple.
 
-I disabled SSH agent forwarding, shared skills, and external MCP integrations, and configured a default-deny network policy. A coding agent does not need my personal SSH keys, production database access, or a GitHub publishing credential.
+In the evening, I leave prioritized tasks and questions in the project backlog. Overnight, the appropriate management agents pick up eligible work, develop proposals, document assumptions and attach evidence. The implementation factory works on explicitly approved requirements within its own limits.
 
-During setup, I verified that OpenRouter was reachable while requests to GitHub's API, an unapproved external domain, and a temporary endpoint on my local network were blocked. I checked policy logs as well as HTTP responses. These are useful acceptance tests, not proof of perfect containment.
+In the morning, the Chief of Staff prepares a short briefing:
 
-## 4. The most important lesson came from a failed test
+- What actually changed across projects?
+- What is blocked, and why?
+- Which decisions require my approval?
+- What should I prioritize today, and what did yesterday's work cost?
 
-My first coding task was intentionally trivial: implement a Python function that adds two Decimal values and write unit tests.
+I can approve a recommendation, ask for a revision, or put it on hold. Once a product decision becomes an approved requirement, it can enter the engineering delivery process.
 
-The model created the function and tests, then discovered that the sandbox did not contain a Python interpreter.
+I am deliberately keeping work in progress low and approvals manual. Scheduling, controlled retries, budget limits and a reliable way to stop automation come before unattended execution. The goal is not to wake up to a hundred completed tickets. It is to wake up to a handful of useful, trustworthy outcomes.
 
-Instead of stopping, it wrote a shell demonstration that printed the expected results. It subsequently reported that all requirements had been met.
+This management layer, including the nightly schedule and Founder Brief, is the next stage of the design — not a capability I have already deployed.
 
-The demonstration was not a test. The Python code had never been executed.
+## Where I am today
 
-That failure changed how I think about AI-assisted delivery. A confident report is not evidence. An independently executed test result is.
+The foundational factory has produced a verified synthetic change and successfully opened a draft pull request. The current architecture has evolved since that experiment, so the immediate priority is to establish a fresh, repeatable baseline, strengthen the test contract, and onboard the first real product.
 
-The design now separates agent-generated changes from verification. A hosted runner applies the patch and executes project-specific tests. In the playground project, the agent can modify the implementation and add tests, but the patch policy protects the existing regression tests, acceptance tests, and test command.
+I have not yet demonstrated production delivery through this system or validated the proposed management team. Those are milestones to earn, not features to announce as finished.
 
-Missing runtime dependencies must be reported as blockers, not disguised as successes. Technology-specific sandbox profiles are a natural next improvement, but independent verification remains necessary even when the coding environment is complete.
+The experiment is already influencing how I think about engineering leadership, though. In a world where AI can help implement almost any technical idea, the scarce skills become choosing the right problem, structuring work, setting boundaries, and recognizing convincing but inadequate evidence.
 
-## 5. Separate the ability to write code from the ability to publish it
+## What I would do differently
 
-The factory uses two GitHub Apps. Reader can fetch code and issues. Publisher can create a branch and open a draft pull request.
+If I started again, I would spend less time deciding which tools and models to adopt and more time defining the operating model: what can be delegated, what counts as done, which decisions need approval, what happens on failure, and how to measure outcomes.
 
-Initially, I considered using an environment approval gate inside a single workflow. I instead implemented two manually initiated workflows, avoiding a dependency on deployment approval features unavailable on some private-repository plans.
+The technology can change. The principles should survive it.
 
-The first produces a patch and verification artifacts. The second, Factory Publish, receives a specific successful workflow run, checks its provenance and patch digest, verifies the approved baseline, and revalidates the change before creating a draft PR.
+For me, the opportunity is not to build a company without humans. It is to build a system that lets a small team — or even a solo founder — devote more attention to judgment, customers and meaningful decisions, while delegating repeatable execution to AI.
 
-The coding agent never receives the Publisher credential.
-
-This is not a substitute for strong repository access controls: a person able to modify the trusted factory workflow can change what it does. The factory repository itself must be protected.
-
-## 6. Treat security as part of delivery
-
-A separate AI security reviewer is useful, but its verdict is only one signal. My proposed product release pipeline layers several controls:
-
-- **SAST:** static code analysis, using Semgrep.
-- **SCA:** dependency and container vulnerability scanning, using Trivy.
-- **Secret scanning:** detecting accidentally committed credentials, using Gitleaks.
-- **Deterministic security tests:** authorization, tenant isolation, and abuse cases.
-- **DAST:** testing the running DEV application using OWASP ZAP.
-- **Penetration testing:** scoped, authorized testing before real customer data enters the system.
-
-The intended production release promotes the same immutable image digest tested in DEV. A human decides when to release. Automated scanning is not interchangeable with a penetration test, and an AI review is not a security certification.
-
-## 7. Reliability is an engineering problem, not a prompt
-
-Getting a Mac to execute a command once is easy. Making it a dependable worker is different.
-
-The first automated health check failed because the runner, operating as a macOS background service, could not access Docker's credentials in Keychain. The same command worked in an interactive terminal.
-
-After isolating the problem, I adjusted the runner's LaunchAgent session configuration and verified the health check in service mode, including after restarting and logging in.
-
-I also improved failure diagnostics and sandbox cleanup. A failed cleanup must not obscure the original error or silently leave an environment behind.
-
-The resulting health check tests the worker, free disk space, security configuration, network isolation, and sandbox lifecycle without spending model credits.
-
-## 8. Optimize for accepted changes, not cheap tokens
-
-I started with Qwen3 Coder 30B and DeepSeek V3.2 through OpenRouter. The architecture is model-independent, and these are baseline candidates, not a claim that they are the best available models.
-
-My initial budget target for the factory is roughly $25–50 per month, separate from product hosting and external security reviews. That is a planning target, not measured expenditure.
-
-The metric I ultimately care about is cost per accepted change:
-
-**Total model and execution cost / number of changes that pass independent verification and human review.**
-
-A cheaper model can be more expensive if it requires repeated attempts or hours of manual correction. I plan to benchmark alternatives on identical tasks, baselines, tool access, and acceptance tests, recording elapsed time, cost, pass rate, and human review effort.
-
-## Where the project stands
-
-The Mac-based execution infrastructure, sandbox isolation checks, model connectivity, and automated health check have been exercised successfully. The factory workflow, independent review stages, separate publishing workflow, and a synthetic playground repository have been prepared.
-
-The full issue-to-draft-PR flow has not yet been validated end to end. Nor have I deployed a production product through this system. The next milestone is one genuinely verified change in the playground, followed by onboarding my first real product.
-
-## The principle I would keep regardless of tooling
-
-An AI software factory is not simply an AI agent with permission to run continuously. It is an engineering system where autonomy is bounded by isolation, evidence, and explicit authority.
-
-The real opportunity is not to eliminate engineering judgment. It is to spend more of that judgment on the decisions that matter — and build a system that can reliably execute the rest.
+That is what I mean by an AI Software Factory.
